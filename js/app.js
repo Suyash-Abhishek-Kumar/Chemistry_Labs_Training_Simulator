@@ -56,8 +56,10 @@
 
   function setMode(mode) {
     if (mode === state.mode && state.sample) return;
-    if (state.sample && state.log.length && !state.finished &&
-        !confirm('Switching mode starts a new round and you will lose this one. Continue?')) return;
+    if (state.sample && state.log.length && !state.finished && !state.forced) {
+      return ask('Switching mode starts a new round and you will lose this one. Continue?', () => { state.forced = true; setMode(mode); });
+    }
+    state.forced = false;
     state.mode = mode;
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     newRound();
@@ -222,10 +224,19 @@
   }
   function closeModal() { $('#modal').hidden = true; }
 
+  // in-game yes/no dialog (browser confirm() is blocked in some embeds)
+  function ask(msg, onYes) {
+    state.onYes = onYes;
+    openModal(`<h2>🤔 Are you sure?</h2><p>${msg}</p>
+      <div class="modal-actions"><button class="btn btn-ghost" data-close>No</button>
+      <button class="btn btn-yellow" id="ask-yes">Yes</button></div>`, 'ask');
+  }
+
   /* ---------------- answer ---------------- */
   function openAnswer() {
     if (state.finished) { toast('Round over. Start a new one! 🔄'); return; }
-    if (!state.log.length && !confirm("You haven't done any tests yet. Guess anyway?")) return;
+    if (!state.log.length && !state.forced) return ask("You haven't done any tests yet. Guess anyway?", () => { state.forced = true; openAnswer(); });
+    state.forced = false;
 
     if (state.mode === 'inorganic') {
       const cBtns = Object.values(CATIONS).map(c => `<button class="pick" data-kind="c" data-key="${c.key}">${F(c.sym)}<small>${c.name}</small></button>`).join('');
@@ -420,11 +431,12 @@
       case 'btn-hint': return hint();
       case 'btn-manual': return openManual();
       case 'btn-new':
-        if (state.log.length && !state.finished && !confirm('Abandon this sample and start a new round?')) return;
+        if (state.log.length && !state.finished) return ask('Abandon this sample and start a new round?', newRound);
         return newRound();
       case 'btn-submit': return openAnswer();
       case 'confirm-answer': return submitAnswer();
       case 'next-round': closeModal(); return newRound();
+      case 'ask-yes': closeModal(); return state.onYes && state.onYes();
     }
   });
 

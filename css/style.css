@@ -409,3 +409,4 @@ button { font-family: inherit; cursor: pointer; }
   .stats { margin-left: 0; }
   .obs-card { min-height: 0; }
 }
+.modal-box.ask { width: min(440px, 100%); }
